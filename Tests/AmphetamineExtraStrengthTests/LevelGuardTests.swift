@@ -25,9 +25,17 @@ struct LevelGuardTests {
             "Display and keyboard ownership remain independent",
             displayAndKeyboardOwnershipRemainIndependent
         )
+        run(
+            "Recovery records written by earlier versions are still honored",
+            recoveryStoreReadsRecordsFromEarlierVersions
+        )
+        run(
+            "An exact zero threshold treats any audible level as a manual change",
+            exactZeroThresholdTreatsLowLevelsAsManualChanges
+        )
 
         if failures == 0 {
-            print("All 7 level guard tests passed.")
+            print("All 9 level guard tests passed.")
         } else {
             fputs("\(failures) level guard test(s) failed.\n", stderr)
             exit(1)
@@ -221,6 +229,49 @@ struct LevelGuardTests {
                 && keyboardRecovery.savedLevel == nil,
             "Expected both ownership records to clear independently"
         )
+    }
+
+    static func recoveryStoreReadsRecordsFromEarlierVersions() throws {
+        let suiteName = "LevelGuardTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            throw TestFailure(message: "Could not create a temporary defaults suite")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(true, forKey: "brightnessRecovery.isOwned")
+        defaults.set(Float(0.58), forKey: "brightnessRecovery.savedBrightness")
+
+        let store = UserDefaultsLevelRecoveryStore(
+            defaults: defaults,
+            keyPrefix: "brightnessRecovery"
+        )
+
+        try expect(
+            abs((store.savedLevel ?? 0) - 0.58) < 0.0001,
+            "Expected the pre-rename recovery record to be read"
+        )
+    }
+
+    static func exactZeroThresholdTreatsLowLevelsAsManualChanges() throws {
+        let speakers = MockLevelController(brightness: 0.5)
+        let recovery = MockRecoveryStore()
+        let guardUnderTest = LevelGuard(
+            controller: speakers,
+            recoveryStore: recovery,
+            resourceName: "test speakers",
+            zeroThreshold: 0
+        )
+
+        guardUnderTest.reconcile(shouldZero: true)
+        speakers.brightness = 0.01
+        guardUnderTest.reconcile(shouldZero: true)
+        guardUnderTest.reconcile(shouldZero: false)
+
+        try expect(speakers.setRequests == [0], "Expected no restore over the manual level")
+        try expect(
+            abs(speakers.brightness - 0.01) < 0.0001,
+            "Expected the manual low level to remain"
+        )
+        try expect(recovery.savedLevel == nil, "Expected ownership to clear")
     }
 
     private static func run(

@@ -8,6 +8,10 @@ All notable changes to Amphetamine Extra Strength are documented here.
 
 - Option to hide the menu-bar icon. Opening the app again shows the Settings
   window, which now also offers Quit.
+- Optional muting of the built-in speakers while the lid is closed and a
+  Focus such as Do Not Disturb is on. The original volume returns when the
+  lid opens or the Focus ends. Requires a release build signed with the
+  Communication Notifications entitlement and Focus status permission.
 
 ## [1.1.0] - 2026-08-01
 

@@ -74,6 +74,48 @@ enum LidState: Equatable {
     }
 }
 
+enum FocusState: Equatable {
+    case on
+    case off
+    case unavailable(FocusUnavailableReason)
+
+    var label: String {
+        switch self {
+        case .on:
+            return "On"
+        case .off:
+            return "Off"
+        case .unavailable(let reason):
+            return reason.label
+        }
+    }
+}
+
+enum FocusUnavailableReason: Equatable {
+    /// The build lacks the Communication Notifications entitlement that macOS
+    /// requires before it reports Focus status (ad-hoc and source builds).
+    case notEntitled
+    case permissionRequired
+    case permissionDenied
+    case restricted
+    case statusUnknown
+
+    var label: String {
+        switch self {
+        case .notEntitled:
+            return "Unavailable in this build"
+        case .permissionRequired:
+            return "Permission required"
+        case .permissionDenied:
+            return "Permission denied"
+        case .restricted:
+            return "Restricted"
+        case .statusUnknown:
+            return "Unavailable"
+        }
+    }
+}
+
 enum LevelOwnershipState: Equatable {
     case idle
     case zeroed(savedLevel: Float)
@@ -105,9 +147,12 @@ struct UtilitySnapshot: Equatable {
     var brightnessOwnership: LevelOwnershipState = .idle
     var keyboardBacklightBrightness: Float?
     var keyboardBacklightOwnership: LevelOwnershipState = .idle
+    var focus: FocusState = .unavailable(.statusUnknown)
+    var speakerOwnership: LevelOwnershipState = .idle
     var launchError: String?
     var brightnessError: String?
     var keyboardBacklightError: String?
+    var speakerError: String?
     var isMonitoring = false
 
     var utilityStatus: String {
@@ -117,11 +162,17 @@ struct UtilitySnapshot: Equatable {
         if case .restorePending = keyboardBacklightOwnership {
             return "Waiting to restore keyboard backlight"
         }
+        if case .restorePending = speakerOwnership {
+            return "Waiting to restore the built-in speakers"
+        }
         if let brightnessError {
             return brightnessError
         }
         if let keyboardBacklightError {
             return keyboardBacklightError
+        }
+        if let speakerError {
+            return speakerError
         }
         if let launchError {
             return launchError
@@ -143,8 +194,21 @@ struct UtilitySnapshot: Equatable {
         return false
     }
 
-    var ownsAnyBrightness: Bool {
-        brightnessOwnership.isOwned || keyboardBacklightOwnership.isOwned
+    var hasSpeakersMuted: Bool {
+        if case .zeroed = speakerOwnership {
+            return true
+        }
+        return false
+    }
+
+    var ownsAnyOutput: Bool {
+        brightnessOwnership.isOwned
+            || keyboardBacklightOwnership.isOwned
+            || speakerOwnership.isOwned
+    }
+
+    var firstError: String? {
+        launchError ?? brightnessError ?? keyboardBacklightError ?? speakerError
     }
 }
 

@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// A hardware output whose level (0...1) the utility can temporarily force to
-/// zero, such as display brightness, keyboard backlight, or sound volume.
+/// zero, such as display brightness, keyboard backlight, or speaker volume.
 protocol LevelControlling: AnyObject {
     func currentLevel() throws -> Float
     func setLevel(_ level: Float) throws
@@ -54,7 +54,7 @@ final class LevelGuard {
     private let recoveryStore: LevelRecoveryStoring
     private let logger: Logger
     private let resourceName: String
-    private let zeroThreshold: Float = 0.015
+    private let zeroThreshold: Float
 
     private(set) var state: LevelOwnershipState
     private(set) var isSuppressedForCurrentConditionCycle = false
@@ -64,6 +64,9 @@ final class LevelGuard {
         controller: LevelControlling,
         recoveryStore: LevelRecoveryStoring,
         resourceName: String,
+        // Levels at or below this count as zero. The default absorbs hardware
+        // brightness jitter; outputs that report an exact zero can pass 0.
+        zeroThreshold: Float = 0.015,
         logger: Logger = Logger(
             subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
             category: "level-guard"
@@ -72,6 +75,7 @@ final class LevelGuard {
         self.controller = controller
         self.recoveryStore = recoveryStore
         self.resourceName = resourceName
+        self.zeroThreshold = zeroThreshold
         self.logger = logger
 
         if let savedLevel = recoveryStore.savedLevel {

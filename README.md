@@ -73,6 +73,8 @@ offers **Quit**.
 - Only a backlight CoreBrightness identifies as belonging to the built-in
   keyboard
 - Only while the lid and configured Amphetamine conditions are satisfied
+- The built-in speakers, only when muting during Focus is turned on (see
+  below)
 
 It never sends brightness commands to external displays or external keyboard
 lighting. A nonzero manual adjustment relinquishes ownership for that device
@@ -83,6 +85,34 @@ macOS does not expose a supported public API for hardware display or keyboard
 backlight brightness. This utility dynamically loads DisplayServices and
 CoreBrightness at runtime and reports an actionable unavailable state if either
 interface changes in a future macOS release.
+
+## Muting the speakers during Focus
+
+Optionally, the utility can also mute the built-in speakers while the lid is
+closed. Turn on **Mute the speakers when the lid is closed while a Focus is on**
+in Settings. The speakers are muted when the same lid and Amphetamine
+conditions that trigger dimming hold *and* any Focus (including Do Not
+Disturb) is on. They are unmuted at their original volume when the lid opens or
+the Focus ends.
+
+- Only the built-in speakers are muted. Headphones, AirPods, and external
+  displays are never changed, even when one of them is the current output.
+  Intel MacBooks route the speakers and the headphone jack through one shared
+  audio device, so speaker muting is unavailable on them.
+- Speakers that are already muted or at zero volume are left alone and never
+  claimed.
+- Unmuting the speakers while the utility holds them muted (for example with
+  the volume keys) counts as a manual adjustment, and the utility leaves them
+  alone until the conditions reset.
+- Like brightness, the speaker state is saved before muting, so an interrupted
+  cycle is restored on the next launch.
+
+macOS reports Focus status only through `INFocusStatusCenter`. It answers only
+apps signed with the Communication Notifications entitlement, and only after
+the user grants **Focus** access in **System Settings → Privacy & Security**.
+**Share Focus Status** must also be on in **System Settings → Focus → Focus
+Status**. Ad-hoc builds from source lack the entitlement and show Focus as
+*Unavailable in this build*. They never mute the speakers.
 
 ## Build from source
 

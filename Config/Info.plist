@@ -28,6 +28,8 @@
     <true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>Checks whether an Amphetamine session is active so the built-in display is dimmed only while Amphetamine is keeping this Mac awake.</string>
+    <key>NSFocusStatusUsageDescription</key>
+    <string>Checks whether a Focus such as Do Not Disturb is on so the built-in speakers can be muted while the MacBook lid is closed.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
