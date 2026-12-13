@@ -74,16 +74,16 @@ enum LidState: Equatable {
     }
 }
 
-enum BrightnessOwnershipState: Equatable {
+enum LevelOwnershipState: Equatable {
     case idle
-    case dimmed(savedBrightness: Float)
-    case restorePending(savedBrightness: Float)
+    case zeroed(savedLevel: Float)
+    case restorePending(savedLevel: Float)
 
-    var savedBrightness: Float? {
+    var savedLevel: Float? {
         switch self {
         case .idle:
             return nil
-        case .dimmed(let saved), .restorePending(let saved):
+        case .zeroed(let saved), .restorePending(let saved):
             return saved
         }
     }
@@ -102,9 +102,9 @@ struct UtilitySnapshot: Equatable {
     var session: AmphetamineSessionState = .notInstalled
     var lid: LidState = .unavailable
     var builtInBrightness: Float?
-    var brightnessOwnership: BrightnessOwnershipState = .idle
+    var brightnessOwnership: LevelOwnershipState = .idle
     var keyboardBacklightBrightness: Float?
-    var keyboardBacklightOwnership: BrightnessOwnershipState = .idle
+    var keyboardBacklightOwnership: LevelOwnershipState = .idle
     var launchError: String?
     var brightnessError: String?
     var keyboardBacklightError: String?
@@ -130,14 +130,14 @@ struct UtilitySnapshot: Equatable {
     }
 
     var hasDisplayDimmed: Bool {
-        if case .dimmed = brightnessOwnership {
+        if case .zeroed = brightnessOwnership {
             return true
         }
         return false
     }
 
     var hasKeyboardBacklightDimmed: Bool {
-        if case .dimmed = keyboardBacklightOwnership {
+        if case .zeroed = keyboardBacklightOwnership {
             return true
         }
         return false

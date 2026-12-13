@@ -19,7 +19,7 @@ enum KeyboardBacklightControlError: LocalizedError {
     }
 }
 
-final class SystemKeyboardBacklightService: BrightnessControlling {
+final class SystemKeyboardBacklightService: LevelControlling {
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
         category: "keyboard-backlight"
@@ -52,7 +52,7 @@ final class SystemKeyboardBacklightService: BrightnessControlling {
         }
     }
 
-    func currentBrightness() throws -> Float {
+    func currentLevel() throws -> Float {
         guard let handle else {
             throw KeyboardBacklightControlError.unavailable
         }
@@ -65,7 +65,7 @@ final class SystemKeyboardBacklightService: BrightnessControlling {
         return min(max(brightness, 0), 1)
     }
 
-    func setBrightness(_ brightness: Float) throws {
+    func setLevel(_ brightness: Float) throws {
         guard let handle else {
             throw KeyboardBacklightControlError.unavailable
         }

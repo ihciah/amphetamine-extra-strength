@@ -15,10 +15,10 @@ final class UtilityController: ObservableObject {
 
     private let amphetamineService: AmphetamineServicing
     private let lidService: LidStateReading
-    private let brightnessController: BrightnessControlling
-    private let brightnessGuard: BrightnessGuard
-    private let keyboardBacklightController: BrightnessControlling
-    private let keyboardBacklightGuard: BrightnessGuard
+    private let brightnessController: LevelControlling
+    private let brightnessGuard: LevelGuard
+    private let keyboardBacklightController: LevelControlling
+    private let keyboardBacklightGuard: LevelGuard
     private let loginItemService: LoginItemService
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
@@ -42,11 +42,13 @@ final class UtilityController: ObservableObject {
         settings: SettingsStore? = nil,
         amphetamineService: AmphetamineServicing = SystemAmphetamineService(),
         lidService: LidStateReading = SystemLidStateService(),
-        brightnessController: BrightnessControlling = SystemBrightnessService(),
-        recoveryStore: BrightnessRecoveryStoring = UserDefaultsBrightnessRecoveryStore(),
-        keyboardBacklightController: BrightnessControlling = SystemKeyboardBacklightService(),
-        keyboardBacklightRecoveryStore: BrightnessRecoveryStoring =
-            UserDefaultsBrightnessRecoveryStore(
+        brightnessController: LevelControlling = SystemBrightnessService(),
+        recoveryStore: LevelRecoveryStoring = UserDefaultsLevelRecoveryStore(
+            keyPrefix: "brightnessRecovery"
+        ),
+        keyboardBacklightController: LevelControlling = SystemKeyboardBacklightService(),
+        keyboardBacklightRecoveryStore: LevelRecoveryStoring =
+            UserDefaultsLevelRecoveryStore(
                 keyPrefix: "keyboardBacklightRecovery"
             ),
         loginItemService: LoginItemService? = nil
@@ -56,12 +58,13 @@ final class UtilityController: ObservableObject {
         self.amphetamineService = amphetamineService
         self.lidService = lidService
         self.brightnessController = brightnessController
-        self.brightnessGuard = BrightnessGuard(
+        self.brightnessGuard = LevelGuard(
             controller: brightnessController,
-            recoveryStore: recoveryStore
+            recoveryStore: recoveryStore,
+            resourceName: "built-in display"
         )
         self.keyboardBacklightController = keyboardBacklightController
-        self.keyboardBacklightGuard = BrightnessGuard(
+        self.keyboardBacklightGuard = LevelGuard(
             controller: keyboardBacklightController,
             recoveryStore: keyboardBacklightRecoveryStore,
             resourceName: "built-in keyboard backlight"
@@ -96,8 +99,8 @@ final class UtilityController: ObservableObject {
         }
 
         // Recover any persisted ownership record before considering a new dim.
-        brightnessGuard.reconcile(shouldDim: false)
-        keyboardBacklightGuard.reconcile(shouldDim: false)
+        brightnessGuard.reconcile(shouldZero: false)
+        keyboardBacklightGuard.reconcile(shouldZero: false)
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.refresh(reason: .timer)
@@ -189,13 +192,13 @@ final class UtilityController: ObservableObject {
             && lidState == .closed
             && amphetamineMeetsRequirement
 
-        brightnessGuard.reconcile(shouldDim: shouldDim)
-        keyboardBacklightGuard.reconcile(shouldDim: shouldDim)
+        brightnessGuard.reconcile(shouldZero: shouldDim)
+        keyboardBacklightGuard.reconcile(shouldZero: shouldDim)
 
         var currentBrightness: Float?
         var brightnessReadError: String?
         do {
-            currentBrightness = try brightnessController.currentBrightness()
+            currentBrightness = try brightnessController.currentLevel()
         } catch {
             brightnessReadError = error.localizedDescription
         }
@@ -204,7 +207,7 @@ final class UtilityController: ObservableObject {
         var keyboardBacklightReadError: String?
         do {
             currentKeyboardBacklightBrightness =
-                try keyboardBacklightController.currentBrightness()
+                try keyboardBacklightController.currentLevel()
         } catch {
             keyboardBacklightReadError = error.localizedDescription
         }

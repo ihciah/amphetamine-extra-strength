@@ -55,8 +55,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         addStatus("MacBook lid", snapshot.lid.label)
         addStatus("Built-in brightness", brightnessLabel(snapshot.builtInBrightness))
         addStatus("Display dimmed by utility", snapshot.hasDisplayDimmed ? "Yes" : "No")
-        if let savedBrightness = snapshot.brightnessOwnership.savedBrightness {
-            addStatus("Saved display brightness", percentLabel(savedBrightness))
+        if let savedLevel = snapshot.brightnessOwnership.savedLevel {
+            addStatus("Saved display brightness", percentLabel(savedLevel))
         }
         addStatus(
             "Keyboard backlight",
@@ -67,7 +67,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             snapshot.hasKeyboardBacklightDimmed ? "Yes" : "No"
         )
         if let savedKeyboardBacklight =
-            snapshot.keyboardBacklightOwnership.savedBrightness
+            snapshot.keyboardBacklightOwnership.savedLevel
         {
             addStatus(
                 "Saved keyboard backlight",

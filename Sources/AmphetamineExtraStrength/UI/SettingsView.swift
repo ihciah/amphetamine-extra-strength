@@ -61,7 +61,7 @@ struct SettingsView: View {
                     "Dimmed by this utility",
                     value: controller.snapshot.hasDisplayDimmed ? "Yes" : "No"
                 )
-                if let saved = controller.snapshot.brightnessOwnership.savedBrightness {
+                if let saved = controller.snapshot.brightnessOwnership.savedLevel {
                     LabeledContent(
                         "Saved display brightness",
                         value: percentLabel(saved)
@@ -78,7 +78,7 @@ struct SettingsView: View {
                     value: controller.snapshot.hasKeyboardBacklightDimmed ? "Yes" : "No"
                 )
                 if let saved =
-                    controller.snapshot.keyboardBacklightOwnership.savedBrightness
+                    controller.snapshot.keyboardBacklightOwnership.savedLevel
                 {
                     LabeledContent(
                         "Saved keyboard backlight",

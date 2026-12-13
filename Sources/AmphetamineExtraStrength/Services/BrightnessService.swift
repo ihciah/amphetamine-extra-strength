@@ -3,11 +3,6 @@ import Darwin
 import Foundation
 import os
 
-protocol BrightnessControlling: AnyObject {
-    func currentBrightness() throws -> Float
-    func setBrightness(_ brightness: Float) throws
-}
-
 enum BrightnessControlError: LocalizedError, Equatable {
     case builtInDisplayUnavailable
     case displayServicesUnavailable
@@ -28,7 +23,7 @@ enum BrightnessControlError: LocalizedError, Equatable {
     }
 }
 
-final class SystemBrightnessService: BrightnessControlling {
+final class SystemBrightnessService: LevelControlling {
     private typealias GetBrightnessFunction = @convention(c) (
         CGDirectDisplayID,
         UnsafeMutablePointer<Float>
@@ -63,7 +58,7 @@ final class SystemBrightnessService: BrightnessControlling {
         }
     }
 
-    func currentBrightness() throws -> Float {
+    func currentLevel() throws -> Float {
         guard let getBrightnessFunction else {
             throw BrightnessControlError.displayServicesUnavailable
         }
@@ -82,7 +77,7 @@ final class SystemBrightnessService: BrightnessControlling {
         return min(max(brightness, 0), 1)
     }
 
-    func setBrightness(_ brightness: Float) throws {
+    func setLevel(_ brightness: Float) throws {
         guard let setBrightnessFunction else {
             throw BrightnessControlError.displayServicesUnavailable
         }
