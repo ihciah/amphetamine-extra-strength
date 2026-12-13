@@ -40,6 +40,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        // Opening the running app again from Finder, Launchpad, or Spotlight
+        // is the way back to its configuration when the menu-bar icon is hidden.
+        logger.info("Application reopened; presenting its window")
+        if let onboardingWindowController,
+            controller?.settings.completedOnboarding == false
+        {
+            onboardingWindowController.show()
+        } else {
+            settingsWindowController?.show()
+        }
+        return false
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         controller?.prepareForSystemTermination()
         logger.info("Application is terminating")

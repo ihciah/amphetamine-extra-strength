@@ -2,6 +2,13 @@
 
 All notable changes to Amphetamine Extra Strength are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Option to hide the menu-bar icon. Opening the app again shows the Settings
+  window, which now also offers Quit.
+
 ## [1.1.0] - 2026-08-01
 
 First public release.

@@ -62,6 +62,11 @@ running.
 Launch at login uses macOS `SMAppService`. macOS may require approval in
 **System Settings → General → Login Items**.
 
+To keep the menu bar uncluttered, turn off **Show the icon in the menu bar** in
+Settings. The utility keeps working in the background; open it again from
+Finder, Launchpad, or Spotlight to bring back the Settings window, which also
+offers **Quit**.
+
 ## What it controls
 
 - Only the built-in display selected with `CGDisplayIsBuiltin`

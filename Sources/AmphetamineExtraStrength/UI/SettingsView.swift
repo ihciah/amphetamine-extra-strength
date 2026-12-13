@@ -107,6 +107,15 @@ struct SettingsView: View {
                     "Restore display and keyboard brightness when the utility exits",
                     isOn: $settings.restoreBrightnessOnExit
                 )
+                Toggle("Show the icon in the menu bar", isOn: $settings.showMenuBarIcon)
+                if !settings.showMenuBarIcon {
+                    Text(
+                        "The utility keeps running without an icon. Open it again from Finder, Launchpad, or Spotlight to return to these settings."
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
 
                 LabeledContent("Launch at login", value: controller.loginItemState.label)
                 if controller.loginItemState == .requiresApproval {
@@ -127,6 +136,16 @@ struct SettingsView: View {
                 Section("Needs attention") {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                }
+            }
+
+            // The menu-bar icon can be hidden, so the window must offer Quit too.
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Quit Amphetamine Extra Strength") {
+                        controller.requestQuit()
+                    }
                 }
             }
         }

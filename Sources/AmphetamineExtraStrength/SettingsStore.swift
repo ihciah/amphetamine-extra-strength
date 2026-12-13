@@ -10,6 +10,7 @@ final class SettingsStore: ObservableObject {
         static let requireActiveSession = "requireActiveSession"
         static let launchAtLogin = "launchAtLogin"
         static let restoreBrightnessOnExit = "restoreBrightnessOnExit"
+        static let showMenuBarIcon = "showMenuBarIcon"
         static let completedOnboarding = "completedOnboarding"
         static let sessionAccessRequested = "sessionAccessRequested"
     }
@@ -40,6 +41,10 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(restoreBrightnessOnExit, forKey: Key.restoreBrightnessOnExit) }
     }
 
+    @Published var showMenuBarIcon: Bool {
+        didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
+    }
+
     @Published var completedOnboarding: Bool {
         didSet { defaults.set(completedOnboarding, forKey: Key.completedOnboarding) }
     }
@@ -57,6 +62,7 @@ final class SettingsStore: ObservableObject {
             Key.requireActiveSession: true,
             Key.launchAtLogin: false,
             Key.restoreBrightnessOnExit: true,
+            Key.showMenuBarIcon: true,
             Key.completedOnboarding: false,
             Key.sessionAccessRequested: false
         ])
@@ -67,6 +73,7 @@ final class SettingsStore: ObservableObject {
         requireActiveSession = defaults.bool(forKey: Key.requireActiveSession)
         launchAtLogin = defaults.bool(forKey: Key.launchAtLogin)
         restoreBrightnessOnExit = defaults.bool(forKey: Key.restoreBrightnessOnExit)
+        showMenuBarIcon = defaults.bool(forKey: Key.showMenuBarIcon)
         completedOnboarding = defaults.bool(forKey: Key.completedOnboarding)
         sessionAccessRequested = defaults.bool(forKey: Key.sessionAccessRequested)
     }

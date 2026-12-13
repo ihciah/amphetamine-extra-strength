@@ -81,7 +81,7 @@ struct OnboardingView: View {
             }
 
             HStack {
-                Text("These choices can be changed later from the menu bar.")
+                Text("Change these choices later from the menu bar, or by opening the app again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()

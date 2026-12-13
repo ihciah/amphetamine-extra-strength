@@ -29,6 +29,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 self?.updateStatusIcon(snapshot)
             }
             .store(in: &cancellables)
+
+        controller.settings.$showMenuBarIcon
+            .removeDuplicates()
+            .sink { [weak self] isVisible in
+                self?.statusItem.isVisible = isVisible
+            }
+            .store(in: &cancellables)
     }
 
     func menuWillOpen(_ menu: NSMenu) {
