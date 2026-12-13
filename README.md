@@ -24,7 +24,7 @@ stop, or otherwise control Amphetamine sessions.
 ## Download
 
 Download the ready-built universal app and its SHA-256 checksum from the
-[latest release](https://github.com/eflyn/amphetamine-extra-strength/releases/latest).
+[latest release](../../releases/latest).
 
 1. Unzip `Amphetamine-Extra-Strength-<version>-macOS.zip`.
 2. Move **Amphetamine Extra Strength.app** to `/Applications`.
@@ -37,13 +37,14 @@ Requirements:
 - An Apple Silicon or Intel MacBook with a built-in display
 - [Amphetamine](https://apps.apple.com/app/amphetamine/id937984704)
 
-The downloadable build is ad-hoc signed and is not notarized. On first launch,
-macOS may require you to try opening the app and then choose **Open Anyway** in
-**System Settings → Privacy & Security**. Review
-[Apple's safety guidance](https://support.apple.com/102445) before overriding
-Gatekeeper for any unnotarized software. The release checksum lets you verify
-that your download matches the artifact produced by this repository's release
-workflow:
+Releases published by the current release workflow are signed with a
+Developer ID certificate, use the hardened runtime, and are notarized by Apple,
+so Gatekeeper opens them without warnings. Version 1.1.0 and earlier were
+ad-hoc signed and not notarized: macOS may require you to try opening them and
+then choose **Open Anyway** in **System Settings → Privacy & Security**. Review
+[Apple's safety guidance](https://support.apple.com/102445) before doing so.
+The release checksum lets you verify that your download matches the artifact
+produced by this repository's release workflow:
 
 ```sh
 VERSION=1.1.0
@@ -123,12 +124,16 @@ Install Xcode or the Apple Command Line Tools, then run:
 open "dist/Amphetamine Extra Strength.app"
 ```
 
-The build script produces a universal, ad-hoc-signed app in `dist/`. To create
-the same ZIP and checksum used for GitHub releases:
+The build script produces a universal, ad-hoc-signed app with the hardened
+runtime in `dist/`. Ad-hoc builds cannot read Focus status (see above). To
+package it as a ZIP and checksum in the same layout as GitHub releases:
 
 ```sh
 ./scripts/package-release.sh
 ```
+
+To build a Developer ID-signed and notarized app locally, see
+[CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
 The project is a Swift package and can also be opened directly in Xcode.
 

@@ -3,3 +3,8 @@
 dist/
 .swiftpm/
 *.xcuserstate
+
+# Signing material must never be committed
+*.p12
+*.p8
+*.provisionprofile

@@ -13,6 +13,13 @@ All notable changes to Amphetamine Extra Strength are documented here.
   lid opens or the Focus ends. Requires a release build signed with the
   Communication Notifications entitlement and Focus status permission.
 
+### Changed
+
+- Release builds are signed with Developer ID, use the hardened runtime, and
+  are notarized and stapled, so Gatekeeper opens them without warnings.
+- Releases are published by a one-click workflow that bumps the version,
+  promotes this changelog, and tags the release.
+
 ## [1.1.0] - 2026-08-01
 
 First public release.
