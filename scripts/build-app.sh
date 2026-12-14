@@ -17,6 +17,7 @@ signing_keychain="${CODESIGN_KEYCHAIN:-}"
 provisioning_profile="${PROVISIONING_PROFILE:-}"
 info_plist="$project_root/Config/Info.plist"
 base_entitlements="$project_root/Config/AmphetamineExtraStrength.entitlements"
+icon_source="$project_root/Config/AppIcon.svg"
 communication_entitlement="com.apple.developer.usernotifications.communication"
 
 fail() {
@@ -53,8 +54,8 @@ done
 
 app_bundle="$project_root/dist/Amphetamine Extra Strength.app"
 contents_directory="$app_bundle/Contents"
-signing_temp="$(mktemp -d)"
-trap 'rm -rf "$signing_temp"' EXIT
+build_temp="$(mktemp -d)"
+trap 'rm -rf "$build_temp"' EXIT
 
 rm -rf "$app_bundle"
 mkdir -p "$contents_directory/MacOS"
@@ -65,11 +66,22 @@ lipo -create "${release_binaries[@]}" \
     -output "$contents_directory/MacOS/AmphetamineExtraStrength"
 chmod 755 "$contents_directory/MacOS/AmphetamineExtraStrength"
 
+# The SVG is the icon's only source; render every size the icon format expects.
+iconset="$build_temp/AppIcon.iconset"
+mkdir -p "$iconset"
+for size in 16 32 128 256 512; do
+    sips -s format png -z "$size" "$size" "$icon_source" \
+        --out "$iconset/icon_${size}x${size}.png" > /dev/null
+    sips -s format png -z "$((size * 2))" "$((size * 2))" "$icon_source" \
+        --out "$iconset/icon_${size}x${size}@2x.png" > /dev/null
+done
+iconutil --convert icns --output "$contents_directory/Resources/AppIcon.icns" "$iconset"
+
 entitlements="$base_entitlements"
 if [[ -n "$provisioning_profile" ]]; then
     # Restricted entitlements are honored only when an embedded profile grants
     # them to this exact team and bundle identifier.
-    profile_plist="$signing_temp/profile.plist"
+    profile_plist="$build_temp/profile.plist"
     security cms -D -i "$provisioning_profile" > "$profile_plist"
     team_id="$(/usr/libexec/PlistBuddy -c "Print :TeamIdentifier:0" "$profile_plist")"
     profile_app_id="$(/usr/libexec/PlistBuddy \
@@ -81,7 +93,7 @@ if [[ -n "$provisioning_profile" ]]; then
         "$profile_plist" 2>/dev/null)" == "true" ]] \
         || fail "the provisioning profile does not grant Communication Notifications"
 
-    entitlements="$signing_temp/entitlements.plist"
+    entitlements="$build_temp/entitlements.plist"
     cp "$base_entitlements" "$entitlements"
     /usr/libexec/PlistBuddy \
         -c "Add :com.apple.application-identifier string $profile_app_id" \

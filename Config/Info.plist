@@ -8,6 +8,8 @@
 	<string>Amphetamine Extra Strength</string>
 	<key>CFBundleExecutable</key>
 	<string>AmphetamineExtraStrength</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.ihciah.AmphetamineExtraStrength</string>
 	<key>CFBundleInfoDictionaryVersion</key>

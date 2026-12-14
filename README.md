@@ -1,3 +1,5 @@
+<img src="Config/AppIcon.svg" width="128" height="128" alt="" align="right">
+
 # Amphetamine Extra Strength
 
 [![CI](https://github.com/eflyn/amphetamine-extra-strength/actions/workflows/ci.yml/badge.svg)](https://github.com/eflyn/amphetamine-extra-strength/actions/workflows/ci.yml)

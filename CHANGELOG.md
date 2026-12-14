@@ -4,6 +4,10 @@ All notable changes to Amphetamine Extra Strength are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- An app icon.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added
