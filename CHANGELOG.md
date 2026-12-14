@@ -4,6 +4,8 @@ All notable changes to Amphetamine Extra Strength are documented here.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-14
+
 ### Added
 
 - An app icon.
@@ -43,5 +45,6 @@ First public release.
 - Optional read-only Amphetamine session checking and launch-at-login support.
 - Universal Apple Silicon and Intel release packaging.
 
+[1.3.0]: https://github.com/ihciah/amphetamine-extra-strength/releases/tag/v1.3.0
 [1.2.0]: https://github.com/ihciah/amphetamine-extra-strength/releases/tag/v1.2.0
 [1.1.0]: https://github.com/eflyn/amphetamine-extra-strength/releases/tag/v1.1.0
