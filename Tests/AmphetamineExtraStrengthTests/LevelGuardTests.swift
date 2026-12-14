@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 @main
-struct BrightnessGuardTests {
+struct LevelGuardTests {
     private static var failures = 0
 
     static func main() {
@@ -25,97 +25,109 @@ struct BrightnessGuardTests {
             "Display and keyboard ownership remain independent",
             displayAndKeyboardOwnershipRemainIndependent
         )
+        run(
+            "Recovery records written by earlier versions are still honored",
+            recoveryStoreReadsRecordsFromEarlierVersions
+        )
+        run(
+            "An exact zero threshold treats any audible level as a manual change",
+            exactZeroThresholdTreatsLowLevelsAsManualChanges
+        )
 
         if failures == 0 {
-            print("All 7 brightness guard tests passed.")
+            print("All 9 level guard tests passed.")
         } else {
-            fputs("\(failures) brightness guard test(s) failed.\n", stderr)
+            fputs("\(failures) level guard test(s) failed.\n", stderr)
             exit(1)
         }
     }
 
     static func dimsOnceAndNeverReplacesSavedBrightnessWithZero() throws {
-        let brightness = MockBrightnessController(brightness: 0.72)
+        let brightness = MockLevelController(brightness: 0.72)
         let recovery = MockRecoveryStore()
-        let guardUnderTest = BrightnessGuard(
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
+        guardUnderTest.reconcile(shouldZero: true)
 
         try expect(brightness.setRequests == [0], "Expected exactly one zero write")
         try expect(
-            abs((recovery.savedBrightness ?? 0) - 0.72) < 0.0001,
+            abs((recovery.savedLevel ?? 0) - 0.72) < 0.0001,
             "Expected the original brightness to remain saved"
         )
         try expect(
-            guardUnderTest.state == .dimmed(savedBrightness: 0.72),
+            guardUnderTest.state == .zeroed(savedLevel: 0.72),
             "Expected owned dim state"
         )
     }
 
     static func doesNotClaimBrightnessThatWasAlreadyZero() throws {
-        let brightness = MockBrightnessController(brightness: 0)
+        let brightness = MockLevelController(brightness: 0)
         let recovery = MockRecoveryStore()
-        let guardUnderTest = BrightnessGuard(
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
 
         try expect(brightness.setRequests.isEmpty, "Expected no brightness write")
-        try expect(recovery.savedBrightness == nil, "Expected no recovery record")
+        try expect(recovery.savedLevel == nil, "Expected no recovery record")
         try expect(guardUnderTest.state == .idle, "Expected idle state")
     }
 
     static func restoresOnlyOnceWhenConditionsEnd() throws {
-        let brightness = MockBrightnessController(brightness: 0.61)
+        let brightness = MockLevelController(brightness: 0.61)
         let recovery = MockRecoveryStore()
-        let guardUnderTest = BrightnessGuard(
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
-        guardUnderTest.reconcile(shouldDim: false)
-        guardUnderTest.reconcile(shouldDim: false)
+        guardUnderTest.reconcile(shouldZero: true)
+        guardUnderTest.reconcile(shouldZero: false)
+        guardUnderTest.reconcile(shouldZero: false)
 
         try expect(
             brightness.setRequests == [0, 0.61],
             "Expected one dim and one restore write"
         )
-        try expect(recovery.savedBrightness == nil, "Expected recovery to clear")
+        try expect(recovery.savedLevel == nil, "Expected recovery to clear")
         try expect(guardUnderTest.state == .idle, "Expected idle state")
     }
 
     static func manualAdjustmentRelinquishesOwnershipAndSuppressesRedimming() throws {
-        let brightness = MockBrightnessController(brightness: 0.84)
+        let brightness = MockLevelController(brightness: 0.84)
         let recovery = MockRecoveryStore()
-        let guardUnderTest = BrightnessGuard(
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
         brightness.brightness = 0.33
-        guardUnderTest.reconcile(shouldDim: true)
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
+        guardUnderTest.reconcile(shouldZero: true)
 
         try expect(brightness.setRequests == [0], "Expected no second dim write")
         try expect(
             abs(brightness.brightness - 0.33) < 0.0001,
             "Expected the manual value to remain"
         )
-        try expect(recovery.savedBrightness == nil, "Expected ownership to clear")
+        try expect(recovery.savedLevel == nil, "Expected ownership to clear")
         try expect(
             guardUnderTest.isSuppressedForCurrentConditionCycle,
             "Expected suppression for the current cycle"
         )
 
-        guardUnderTest.reconcile(shouldDim: false)
+        guardUnderTest.reconcile(shouldZero: false)
         try expect(
             !guardUnderTest.isSuppressedForCurrentConditionCycle,
             "Expected suppression to reset"
@@ -123,45 +135,47 @@ struct BrightnessGuardTests {
     }
 
     static func failedRestoreRemainsPendingAndRetriesLater() throws {
-        let brightness = MockBrightnessController(brightness: 0.45)
+        let brightness = MockLevelController(brightness: 0.45)
         let recovery = MockRecoveryStore()
-        let guardUnderTest = BrightnessGuard(
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
         brightness.nextSetError = .writeFailed(-1)
-        guardUnderTest.reconcile(shouldDim: false)
+        guardUnderTest.reconcile(shouldZero: false)
 
         try expect(
-            guardUnderTest.state == .restorePending(savedBrightness: 0.45),
+            guardUnderTest.state == .restorePending(savedLevel: 0.45),
             "Expected restore-pending state"
         )
         try expect(
-            abs((recovery.savedBrightness ?? 0) - 0.45) < 0.0001,
+            abs((recovery.savedLevel ?? 0) - 0.45) < 0.0001,
             "Expected recovery record to remain"
         )
 
-        guardUnderTest.reconcile(shouldDim: false)
+        guardUnderTest.reconcile(shouldZero: false)
 
         try expect(guardUnderTest.state == .idle, "Expected eventual idle state")
         try expect(
             abs(brightness.brightness - 0.45) < 0.0001,
             "Expected eventual restoration"
         )
-        try expect(recovery.savedBrightness == nil, "Expected recovery to clear")
+        try expect(recovery.savedLevel == nil, "Expected recovery to clear")
     }
 
     static func crashRecoveryRecordIsRestoredBeforeNewDimming() throws {
-        let brightness = MockBrightnessController(brightness: 0)
-        let recovery = MockRecoveryStore(savedBrightness: 0.69)
-        let guardUnderTest = BrightnessGuard(
+        let brightness = MockLevelController(brightness: 0)
+        let recovery = MockRecoveryStore(savedLevel: 0.69)
+        let guardUnderTest = LevelGuard(
             controller: brightness,
-            recoveryStore: recovery
+            recoveryStore: recovery,
+            resourceName: "test output"
         )
 
-        guardUnderTest.reconcile(shouldDim: true)
+        guardUnderTest.reconcile(shouldZero: true)
 
         try expect(
             brightness.setRequests == [0.69],
@@ -172,31 +186,31 @@ struct BrightnessGuardTests {
             "Expected the crash recovery value"
         )
         try expect(guardUnderTest.state == .idle, "Expected idle state")
-        try expect(recovery.savedBrightness == nil, "Expected recovery to clear")
+        try expect(recovery.savedLevel == nil, "Expected recovery to clear")
     }
 
     static func displayAndKeyboardOwnershipRemainIndependent() throws {
-        let display = MockBrightnessController(brightness: 0.76)
-        let keyboard = MockBrightnessController(brightness: 0.42)
+        let display = MockLevelController(brightness: 0.76)
+        let keyboard = MockLevelController(brightness: 0.42)
         let displayRecovery = MockRecoveryStore()
         let keyboardRecovery = MockRecoveryStore()
-        let displayGuard = BrightnessGuard(
+        let displayGuard = LevelGuard(
             controller: display,
             recoveryStore: displayRecovery,
             resourceName: "built-in display"
         )
-        let keyboardGuard = BrightnessGuard(
+        let keyboardGuard = LevelGuard(
             controller: keyboard,
             recoveryStore: keyboardRecovery,
             resourceName: "built-in keyboard backlight"
         )
 
-        displayGuard.reconcile(shouldDim: true)
-        keyboardGuard.reconcile(shouldDim: true)
+        displayGuard.reconcile(shouldZero: true)
+        keyboardGuard.reconcile(shouldZero: true)
         keyboard.brightness = 0.21
-        keyboardGuard.reconcile(shouldDim: true)
-        displayGuard.reconcile(shouldDim: false)
-        keyboardGuard.reconcile(shouldDim: false)
+        keyboardGuard.reconcile(shouldZero: true)
+        displayGuard.reconcile(shouldZero: false)
+        keyboardGuard.reconcile(shouldZero: false)
 
         try expect(
             display.setRequests == [0, 0.76],
@@ -211,10 +225,53 @@ struct BrightnessGuardTests {
             "Expected the keyboard manual value to remain"
         )
         try expect(
-            displayRecovery.savedBrightness == nil
-                && keyboardRecovery.savedBrightness == nil,
+            displayRecovery.savedLevel == nil
+                && keyboardRecovery.savedLevel == nil,
             "Expected both ownership records to clear independently"
         )
+    }
+
+    static func recoveryStoreReadsRecordsFromEarlierVersions() throws {
+        let suiteName = "LevelGuardTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            throw TestFailure(message: "Could not create a temporary defaults suite")
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(true, forKey: "brightnessRecovery.isOwned")
+        defaults.set(Float(0.58), forKey: "brightnessRecovery.savedBrightness")
+
+        let store = UserDefaultsLevelRecoveryStore(
+            defaults: defaults,
+            keyPrefix: "brightnessRecovery"
+        )
+
+        try expect(
+            abs((store.savedLevel ?? 0) - 0.58) < 0.0001,
+            "Expected the pre-rename recovery record to be read"
+        )
+    }
+
+    static func exactZeroThresholdTreatsLowLevelsAsManualChanges() throws {
+        let speakers = MockLevelController(brightness: 0.5)
+        let recovery = MockRecoveryStore()
+        let guardUnderTest = LevelGuard(
+            controller: speakers,
+            recoveryStore: recovery,
+            resourceName: "test speakers",
+            zeroThreshold: 0
+        )
+
+        guardUnderTest.reconcile(shouldZero: true)
+        speakers.brightness = 0.01
+        guardUnderTest.reconcile(shouldZero: true)
+        guardUnderTest.reconcile(shouldZero: false)
+
+        try expect(speakers.setRequests == [0], "Expected no restore over the manual level")
+        try expect(
+            abs(speakers.brightness - 0.01) < 0.0001,
+            "Expected the manual low level to remain"
+        )
+        try expect(recovery.savedLevel == nil, "Expected ownership to clear")
     }
 
     private static func run(
@@ -245,7 +302,7 @@ private struct TestFailure: Error, CustomStringConvertible {
     var description: String { message }
 }
 
-private final class MockBrightnessController: BrightnessControlling {
+private final class MockLevelController: LevelControlling {
     var brightness: Float
     var nextReadError: BrightnessControlError?
     var nextSetError: BrightnessControlError?
@@ -255,7 +312,7 @@ private final class MockBrightnessController: BrightnessControlling {
         self.brightness = brightness
     }
 
-    func currentBrightness() throws -> Float {
+    func currentLevel() throws -> Float {
         if let error = nextReadError {
             nextReadError = nil
             throw error
@@ -263,7 +320,7 @@ private final class MockBrightnessController: BrightnessControlling {
         return brightness
     }
 
-    func setBrightness(_ brightness: Float) throws {
+    func setLevel(_ brightness: Float) throws {
         setRequests.append(brightness)
         if let error = nextSetError {
             nextSetError = nil
@@ -273,18 +330,18 @@ private final class MockBrightnessController: BrightnessControlling {
     }
 }
 
-private final class MockRecoveryStore: BrightnessRecoveryStoring {
-    private(set) var savedBrightness: Float?
+private final class MockRecoveryStore: LevelRecoveryStoring {
+    private(set) var savedLevel: Float?
 
-    init(savedBrightness: Float? = nil) {
-        self.savedBrightness = savedBrightness
+    init(savedLevel: Float? = nil) {
+        self.savedLevel = savedLevel
     }
 
     func save(_ brightness: Float) {
-        savedBrightness = brightness
+        savedLevel = brightness
     }
 
     func clear() {
-        savedBrightness = nil
+        savedLevel = nil
     }
 }

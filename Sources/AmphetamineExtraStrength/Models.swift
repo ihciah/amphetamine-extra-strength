@@ -74,16 +74,58 @@ enum LidState: Equatable {
     }
 }
 
-enum BrightnessOwnershipState: Equatable {
-    case idle
-    case dimmed(savedBrightness: Float)
-    case restorePending(savedBrightness: Float)
+enum FocusState: Equatable {
+    case on
+    case off
+    case unavailable(FocusUnavailableReason)
 
-    var savedBrightness: Float? {
+    var label: String {
+        switch self {
+        case .on:
+            return "On"
+        case .off:
+            return "Off"
+        case .unavailable(let reason):
+            return reason.label
+        }
+    }
+}
+
+enum FocusUnavailableReason: Equatable {
+    /// The build lacks the Communication Notifications entitlement that macOS
+    /// requires before it reports Focus status (ad-hoc and source builds).
+    case notEntitled
+    case permissionRequired
+    case permissionDenied
+    case restricted
+    case statusUnknown
+
+    var label: String {
+        switch self {
+        case .notEntitled:
+            return "Unavailable in this build"
+        case .permissionRequired:
+            return "Permission required"
+        case .permissionDenied:
+            return "Permission denied"
+        case .restricted:
+            return "Restricted"
+        case .statusUnknown:
+            return "Unavailable"
+        }
+    }
+}
+
+enum LevelOwnershipState: Equatable {
+    case idle
+    case zeroed(savedLevel: Float)
+    case restorePending(savedLevel: Float)
+
+    var savedLevel: Float? {
         switch self {
         case .idle:
             return nil
-        case .dimmed(let saved), .restorePending(let saved):
+        case .zeroed(let saved), .restorePending(let saved):
             return saved
         }
     }
@@ -102,12 +144,15 @@ struct UtilitySnapshot: Equatable {
     var session: AmphetamineSessionState = .notInstalled
     var lid: LidState = .unavailable
     var builtInBrightness: Float?
-    var brightnessOwnership: BrightnessOwnershipState = .idle
+    var brightnessOwnership: LevelOwnershipState = .idle
     var keyboardBacklightBrightness: Float?
-    var keyboardBacklightOwnership: BrightnessOwnershipState = .idle
+    var keyboardBacklightOwnership: LevelOwnershipState = .idle
+    var focus: FocusState = .unavailable(.statusUnknown)
+    var speakerOwnership: LevelOwnershipState = .idle
     var launchError: String?
     var brightnessError: String?
     var keyboardBacklightError: String?
+    var speakerError: String?
     var isMonitoring = false
 
     var utilityStatus: String {
@@ -117,11 +162,17 @@ struct UtilitySnapshot: Equatable {
         if case .restorePending = keyboardBacklightOwnership {
             return "Waiting to restore keyboard backlight"
         }
+        if case .restorePending = speakerOwnership {
+            return "Waiting to restore the built-in speakers"
+        }
         if let brightnessError {
             return brightnessError
         }
         if let keyboardBacklightError {
             return keyboardBacklightError
+        }
+        if let speakerError {
+            return speakerError
         }
         if let launchError {
             return launchError
@@ -130,21 +181,34 @@ struct UtilitySnapshot: Equatable {
     }
 
     var hasDisplayDimmed: Bool {
-        if case .dimmed = brightnessOwnership {
+        if case .zeroed = brightnessOwnership {
             return true
         }
         return false
     }
 
     var hasKeyboardBacklightDimmed: Bool {
-        if case .dimmed = keyboardBacklightOwnership {
+        if case .zeroed = keyboardBacklightOwnership {
             return true
         }
         return false
     }
 
-    var ownsAnyBrightness: Bool {
-        brightnessOwnership.isOwned || keyboardBacklightOwnership.isOwned
+    var hasSpeakersMuted: Bool {
+        if case .zeroed = speakerOwnership {
+            return true
+        }
+        return false
+    }
+
+    var ownsAnyOutput: Bool {
+        brightnessOwnership.isOwned
+            || keyboardBacklightOwnership.isOwned
+            || speakerOwnership.isOwned
+    }
+
+    var firstError: String? {
+        launchError ?? brightnessError ?? keyboardBacklightError ?? speakerError
     }
 }
 

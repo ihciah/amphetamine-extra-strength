@@ -29,6 +29,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 self?.updateStatusIcon(snapshot)
             }
             .store(in: &cancellables)
+
+        controller.settings.$showMenuBarIcon
+            .removeDuplicates()
+            .sink { [weak self] isVisible in
+                self?.statusItem.isVisible = isVisible
+            }
+            .store(in: &cancellables)
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -48,8 +55,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         addStatus("MacBook lid", snapshot.lid.label)
         addStatus("Built-in brightness", brightnessLabel(snapshot.builtInBrightness))
         addStatus("Display dimmed by utility", snapshot.hasDisplayDimmed ? "Yes" : "No")
-        if let savedBrightness = snapshot.brightnessOwnership.savedBrightness {
-            addStatus("Saved display brightness", percentLabel(savedBrightness))
+        if let savedLevel = snapshot.brightnessOwnership.savedLevel {
+            addStatus("Saved display brightness", percentLabel(savedLevel))
         }
         addStatus(
             "Keyboard backlight",
@@ -60,12 +67,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             snapshot.hasKeyboardBacklightDimmed ? "Yes" : "No"
         )
         if let savedKeyboardBacklight =
-            snapshot.keyboardBacklightOwnership.savedBrightness
+            snapshot.keyboardBacklightOwnership.savedLevel
         {
             addStatus(
                 "Saved keyboard backlight",
                 percentLabel(savedKeyboardBacklight)
             )
+        }
+        addStatus("Focus", snapshot.focus.label)
+        addStatus("Speakers muted by utility", snapshot.hasSpeakersMuted ? "Yes" : "No")
+        if let savedVolume = snapshot.speakerOwnership.savedLevel {
+            addStatus("Saved speaker volume", percentLabel(savedVolume))
         }
         if let launchError = snapshot.launchError {
             addMessage(launchError)
@@ -75,6 +87,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         if let keyboardBacklightError = snapshot.keyboardBacklightError {
             addMessage(keyboardBacklightError)
+        }
+        if let speakerError = snapshot.speakerError {
+            addMessage(speakerError)
         }
 
         menu.addItem(.separator())
@@ -92,6 +107,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             "Dim display and keyboard when lid is closed",
             isOn: controller.settings.dimWhenLidClosed,
             action: #selector(toggleAutomaticDimming)
+        )
+        addToggle(
+            "Mute speakers when lid is closed during Focus",
+            isOn: controller.settings.muteSpeakersDuringFocus,
+            action: #selector(toggleMuteSpeakersDuringFocus)
         )
         addToggle(
             "Require an active Amphetamine session",
@@ -116,6 +136,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if let sessionPermissionItem {
             menu.addItem(sessionPermissionItem)
         }
+        if controller.settings.muteSpeakersDuringFocus,
+            let focusPermissionItem = focusPermissionMenuItem(for: snapshot.focus)
+        {
+            menu.addItem(focusPermissionItem)
+        }
 
         let launchItem = addAction(
             snapshot.amphetamineRunning ? "Amphetamine Is Running" : "Launch Amphetamine Now",
@@ -125,10 +150,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             snapshot.installation != .notInstalled && !snapshot.amphetamineRunning
 
         let restoreItem = addAction(
-            "Restore Display and Keyboard Now",
-            action: #selector(restoreBrightnessNow)
+            "Restore Display, Keyboard, and Speakers Now",
+            action: #selector(restoreOutputsNow)
         )
-        restoreItem.isEnabled = snapshot.ownsAnyBrightness
+        restoreItem.isEnabled = snapshot.ownsAnyOutput
 
         menu.addItem(.separator())
         addAction("Open Settings…", action: #selector(openSettings))
@@ -148,6 +173,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             return configuredAction(
                 "Open Automation Privacy Settings…",
                 action: #selector(openAutomationPrivacySettings)
+            )
+        default:
+            return nil
+        }
+    }
+
+    private func focusPermissionMenuItem(for focus: FocusState) -> NSMenuItem? {
+        switch focus {
+        case .unavailable(.permissionRequired):
+            return configuredAction(
+                "Allow Focus Status Access…",
+                action: #selector(requestFocusAccess)
+            )
+        case .unavailable(.permissionDenied):
+            return configuredAction(
+                "Open Focus Privacy Settings…",
+                action: #selector(openFocusPrivacySettings)
             )
         default:
             return nil
@@ -197,12 +239,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func updateStatusIcon(_ snapshot: UtilitySnapshot) {
         let symbolName: String
-        if snapshot.ownsAnyBrightness {
+        if snapshot.ownsAnyOutput {
             symbolName = "sun.min.fill"
-        } else if snapshot.launchError != nil
-                    || snapshot.brightnessError != nil
-                    || snapshot.keyboardBacklightError != nil
-        {
+        } else if snapshot.firstError != nil {
             symbolName = "exclamationmark.triangle.fill"
         } else {
             symbolName = "sun.max"
@@ -240,6 +279,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         controller.settings.dimWhenLidClosed.toggle()
     }
 
+    @objc private func toggleMuteSpeakersDuringFocus() {
+        controller.setMuteSpeakersDuringFocus(!controller.settings.muteSpeakersDuringFocus)
+    }
+
+    @objc private func requestFocusAccess() {
+        controller.requestFocusAccess()
+    }
+
+    @objc private func openFocusPrivacySettings() {
+        controller.openFocusPrivacySettings()
+    }
+
     @objc private func toggleRequireActiveSession() {
         controller.settings.requireActiveSession.toggle()
     }
@@ -267,8 +318,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         controller.launchAmphetamineNow()
     }
 
-    @objc private func restoreBrightnessNow() {
-        controller.restoreBrightnessNow()
+    @objc private func restoreOutputsNow() {
+        controller.restoreOutputsNow()
     }
 
     @objc private func openSettings() {

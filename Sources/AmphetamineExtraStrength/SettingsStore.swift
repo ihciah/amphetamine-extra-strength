@@ -7,9 +7,11 @@ final class SettingsStore: ObservableObject {
         static let automaticallyLaunchAmphetamine = "automaticallyLaunchAmphetamine"
         static let relaunchAmphetamine = "relaunchAmphetamine"
         static let dimWhenLidClosed = "dimWhenLidClosed"
+        static let muteSpeakersDuringFocus = "muteSpeakersDuringFocus"
         static let requireActiveSession = "requireActiveSession"
         static let launchAtLogin = "launchAtLogin"
         static let restoreBrightnessOnExit = "restoreBrightnessOnExit"
+        static let showMenuBarIcon = "showMenuBarIcon"
         static let completedOnboarding = "completedOnboarding"
         static let sessionAccessRequested = "sessionAccessRequested"
     }
@@ -28,6 +30,10 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(dimWhenLidClosed, forKey: Key.dimWhenLidClosed) }
     }
 
+    @Published var muteSpeakersDuringFocus: Bool {
+        didSet { defaults.set(muteSpeakersDuringFocus, forKey: Key.muteSpeakersDuringFocus) }
+    }
+
     @Published var requireActiveSession: Bool {
         didSet { defaults.set(requireActiveSession, forKey: Key.requireActiveSession) }
     }
@@ -38,6 +44,10 @@ final class SettingsStore: ObservableObject {
 
     @Published var restoreBrightnessOnExit: Bool {
         didSet { defaults.set(restoreBrightnessOnExit, forKey: Key.restoreBrightnessOnExit) }
+    }
+
+    @Published var showMenuBarIcon: Bool {
+        didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
     }
 
     @Published var completedOnboarding: Bool {
@@ -54,9 +64,11 @@ final class SettingsStore: ObservableObject {
             Key.automaticallyLaunchAmphetamine: true,
             Key.relaunchAmphetamine: true,
             Key.dimWhenLidClosed: true,
+            Key.muteSpeakersDuringFocus: false,
             Key.requireActiveSession: true,
             Key.launchAtLogin: false,
             Key.restoreBrightnessOnExit: true,
+            Key.showMenuBarIcon: true,
             Key.completedOnboarding: false,
             Key.sessionAccessRequested: false
         ])
@@ -64,9 +76,11 @@ final class SettingsStore: ObservableObject {
         automaticallyLaunchAmphetamine = defaults.bool(forKey: Key.automaticallyLaunchAmphetamine)
         relaunchAmphetamine = defaults.bool(forKey: Key.relaunchAmphetamine)
         dimWhenLidClosed = defaults.bool(forKey: Key.dimWhenLidClosed)
+        muteSpeakersDuringFocus = defaults.bool(forKey: Key.muteSpeakersDuringFocus)
         requireActiveSession = defaults.bool(forKey: Key.requireActiveSession)
         launchAtLogin = defaults.bool(forKey: Key.launchAtLogin)
         restoreBrightnessOnExit = defaults.bool(forKey: Key.restoreBrightnessOnExit)
+        showMenuBarIcon = defaults.bool(forKey: Key.showMenuBarIcon)
         completedOnboarding = defaults.bool(forKey: Key.completedOnboarding)
         sessionAccessRequested = defaults.bool(forKey: Key.sessionAccessRequested)
     }

@@ -61,7 +61,7 @@ struct SettingsView: View {
                     "Dimmed by this utility",
                     value: controller.snapshot.hasDisplayDimmed ? "Yes" : "No"
                 )
-                if let saved = controller.snapshot.brightnessOwnership.savedBrightness {
+                if let saved = controller.snapshot.brightnessOwnership.savedLevel {
                     LabeledContent(
                         "Saved display brightness",
                         value: percentLabel(saved)
@@ -78,7 +78,7 @@ struct SettingsView: View {
                     value: controller.snapshot.hasKeyboardBacklightDimmed ? "Yes" : "No"
                 )
                 if let saved =
-                    controller.snapshot.keyboardBacklightOwnership.savedBrightness
+                    controller.snapshot.keyboardBacklightOwnership.savedLevel
                 {
                     LabeledContent(
                         "Saved keyboard backlight",
@@ -86,10 +86,38 @@ struct SettingsView: View {
                     )
                 }
 
-                Button("Restore Display and Keyboard Now") {
-                    controller.restoreBrightnessNow()
+                Button("Restore Display, Keyboard, and Speakers Now") {
+                    controller.restoreOutputsNow()
                 }
-                .disabled(!controller.snapshot.ownsAnyBrightness)
+                .disabled(!controller.snapshot.ownsAnyOutput)
+            }
+
+            Section("Built-in speakers") {
+                Toggle(
+                    "Mute the speakers when the lid is closed while a Focus is on",
+                    isOn: Binding(
+                        get: { settings.muteSpeakersDuringFocus },
+                        set: { controller.setMuteSpeakersDuringFocus($0) }
+                    )
+                )
+                Text(
+                    "Uses the same lid and Amphetamine conditions as dimming. Any Focus, including Do Not Disturb, counts. The speakers are unmuted at their original volume when the lid opens or the Focus ends. Headphones and other outputs are never changed."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                LabeledContent("Focus", value: controller.snapshot.focus.label)
+                if settings.muteSpeakersDuringFocus {
+                    focusAccessHint
+                }
+                LabeledContent(
+                    "Muted by this utility",
+                    value: controller.snapshot.hasSpeakersMuted ? "Yes" : "No"
+                )
+                if let saved = controller.snapshot.speakerOwnership.savedLevel {
+                    LabeledContent("Saved volume", value: percentLabel(saved))
+                }
             }
 
             Section("Background operation") {
@@ -104,9 +132,18 @@ struct SettingsView: View {
                     )
                 )
                 Toggle(
-                    "Restore display and keyboard brightness when the utility exits",
+                    "Restore display, keyboard, and speakers when the utility exits",
                     isOn: $settings.restoreBrightnessOnExit
                 )
+                Toggle("Show the icon in the menu bar", isOn: $settings.showMenuBarIcon)
+                if !settings.showMenuBarIcon {
+                    Text(
+                        "The utility keeps running without an icon. Open it again from Finder, Launchpad, or Spotlight to return to these settings."
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
 
                 LabeledContent("Launch at login", value: controller.loginItemState.label)
                 if controller.loginItemState == .requiresApproval {
@@ -120,19 +157,49 @@ struct SettingsView: View {
                 }
             }
 
-            if let error = controller.snapshot.launchError
-                ?? controller.snapshot.brightnessError
-                ?? controller.snapshot.keyboardBacklightError
-            {
+            if let error = controller.snapshot.firstError {
                 Section("Needs attention") {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }
+
+            // The menu-bar icon can be hidden, so the window must offer Quit too.
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Quit Amphetamine Extra Strength") {
+                        controller.requestQuit()
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 620)
+        .frame(width: 520, height: 680)
         .padding()
+    }
+
+    @ViewBuilder
+    private var focusAccessHint: some View {
+        switch controller.snapshot.focus {
+        case .unavailable(.permissionRequired):
+            Button("Allow Focus Status Access…") {
+                controller.requestFocusAccess()
+            }
+        case .unavailable(.permissionDenied):
+            Button("Open Focus Privacy Settings…") {
+                controller.openFocusPrivacySettings()
+            }
+        case .unavailable(.notEntitled):
+            Text(
+                "macOS reports Focus status only to signed release builds. This build cannot mute the speakers."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        default:
+            EmptyView()
+        }
     }
 
     @ViewBuilder

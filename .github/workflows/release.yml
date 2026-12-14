@@ -1,49 +1,237 @@
 name: Release
 
+# One-click release in two jobs:
+#
+# - build: bumps the version, tests, signs with Developer ID, notarizes and
+#   staples, keeps the release files as run artifacts, and finally pushes the
+#   bump commit and tag atomically. A failure before that push changes nothing
+#   on GitHub, so the workflow can simply be run again.
+# - publish: turns the pushed tag and the artifacts into a GitHub release.
+#   It is idempotent; if it fails, use "Re-run failed jobs".
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version component to increment
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
     steps:
+      - name: Check signing and notarization secrets
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          DEVELOPER_ID_PROVISIONING_PROFILE_BASE64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
+        run: |
+          missing=()
+          for name in DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD \
+              DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 NOTARY_API_KEY \
+              NOTARY_API_KEY_ID NOTARY_API_ISSUER_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing repository secrets: ${missing[*]}. See CONTRIBUTING.md."
+            exit 1
+          fi
+
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Verify tag matches app version
+      - name: Prepare version and release notes
+        id: prepare
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
-          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Config/Info.plist)
-          test "${GITHUB_REF_NAME}" = "v${version}"
+          mkdir -p dist
+          version="$(./scripts/prepare-release.sh "$BUMP" dist/release-notes.md)"
+          # Fail early on a taken version; the atomic push below is what
+          # actually guarantees an existing tag is never replaced.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "::error::Tag v$version already exists"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version"
 
       - name: Run state-machine tests
         run: ./scripts/run-tests.sh
 
-      - name: Package universal release
-        run: ./scripts/package-release.sh
+      - name: Install signing assets
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          DEVELOPER_ID_PROVISIONING_PROFILE_BASE64: ${{ secrets.DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 32)"
+          certificate="$RUNNER_TEMP/developer-id.p12"
 
-      - name: Inspect release app
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$DEVELOPER_ID_P12_BASE64" | base64 --decode > "$certificate"
+          security import "$certificate" -k "$keychain" \
+            -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$certificate"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" \
+            $(security list-keychains -d user | tr -d '"')
+
+          identity="$(security find-identity -v -p codesigning "$keychain" \
+            | awk '/"Developer ID Application: / { print $2; exit }')"
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate secret contains no Developer ID Application identity"
+            exit 1
+          fi
+
+          printf '%s' "$DEVELOPER_ID_PROVISIONING_PROFILE_BASE64" \
+            | base64 --decode > "$RUNNER_TEMP/developer-id.provisionprofile"
+          printf '%s\n' "$NOTARY_API_KEY" > "$RUNNER_TEMP/notary-api-key.p8"
+
+          {
+            echo "CODESIGN_IDENTITY=$identity"
+            echo "CODESIGN_KEYCHAIN=$keychain"
+            echo "PROVISIONING_PROFILE=$RUNNER_TEMP/developer-id.provisionprofile"
+            echo "NOTARY_API_KEY_PATH=$RUNNER_TEMP/notary-api-key.p8"
+          } >> "$GITHUB_ENV"
+
+      - name: Build and sign universal app
+        run: ./scripts/build-app.sh
+
+      - name: Inspect signed app
         run: |
           app="dist/Amphetamine Extra Strength.app"
           lipo -archs "$app/Contents/MacOS/AmphetamineExtraStrength"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          spctl --assess --type execute --verbose=2 "$app" || true
+          codesign --verify --strict --verbose=2 "$app"
+          details="$(codesign --display --verbose=2 "$app" 2>&1)"
+          grep -q 'Authority=Developer ID Application' <<< "$details"
+          grep -q 'flags=.*runtime' <<< "$details"
+          entitlements="$(codesign --display --entitlements - "$app" 2>&1)"
+          echo "$entitlements"
+          grep -q 'com.apple.security.automation.apple-events' <<< "$entitlements"
+          grep -q 'com.apple.developer.usernotifications.communication' <<< "$entitlements"
+          test -f "$app/Contents/embedded.provisionprofile"
+
+      - name: Notarize and staple
+        env:
+          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_API_ISSUER_ID: ${{ secrets.NOTARY_API_ISSUER_ID }}
+        run: ./scripts/notarize-app.sh
+
+      - name: Package release
+        run: ./scripts/package-release.sh
+
+      - name: Keep release files for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/Amphetamine-Extra-Strength-${{ steps.prepare.outputs.version }}-macOS.zip
+            dist/Amphetamine-Extra-Strength-${{ steps.prepare.outputs.version }}-macOS.zip.sha256
+            dist/release-notes.md
+          if-no-files-found: error
+
+      - name: Commit, tag, and push the release
+        env:
+          VERSION: ${{ steps.prepare.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "Release v$VERSION"
+          git tag --annotate "v$VERSION" --message "Amphetamine Extra Strength $VERSION"
+          if ! git push --atomic origin "HEAD:$GITHUB_REF_NAME" "refs/tags/v$VERSION"; then
+            # The push may have landed even though the client saw an error.
+            # Accept it only if the remote tag names this exact commit.
+            release_commit="$(git rev-parse HEAD)"
+            if ! remote_tag="$(git ls-remote origin "refs/tags/v$VERSION^{}")"; then
+              echo "::error::Could not verify whether v$VERSION was pushed. If the tag names $release_commit, publish this run's release artifact manually (CONTRIBUTING.md, Releases)."
+              exit 1
+            fi
+            if [ "${remote_tag%%$'\t'*}" != "$release_commit" ]; then
+              echo "::error::Pushing v$VERSION failed"
+              exit 1
+            fi
+            echo "::warning::git push reported an error, but v$VERSION landed on $release_commit"
+          fi
+
+      - name: Remove signing assets
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" \
+            "$RUNNER_TEMP/developer-id.provisionprofile" \
+            "$RUNNER_TEMP/notary-api-key.p8"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/Amphetamine-Extra-Strength-*-macOS.zip \
-            dist/Amphetamine-Extra-Strength-*-macOS.zip.sha256 \
-            --generate-notes \
-            --title "Amphetamine Extra Strength ${GITHUB_REF_NAME#v}" \
-            --verify-tag
+          tag="v$VERSION"
+          assets=(
+            "Amphetamine-Extra-Strength-$VERSION-macOS.zip"
+            "Amphetamine-Extra-Strength-$VERSION-macOS.zip.sha256"
+          )
+          # Idempotent, so "Re-run failed jobs" converges after any failure.
+          # Assets are only (re)uploaded while the release is still a draft;
+          # a published release is never modified.
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" \
+              --draft \
+              --verify-tag \
+              --title "Amphetamine Extra Strength $VERSION" \
+              --notes-file release/release-notes.md
+          fi
+          is_draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
+          if [ "$is_draft" = "true" ]; then
+            gh release upload "$tag" --clobber "${assets[@]/#/release/}"
+            gh release edit "$tag" --draft=false
+          fi
+
+          state="$(gh release view "$tag" --json isDraft,assets \
+            --jq '"draft=\(.isDraft)", (.assets[].name)')"
+          if ! grep -qx 'draft=false' <<< "$state"; then
+            echo "::error::Release $tag is still a draft"
+            exit 1
+          fi
+          for asset in "${assets[@]}"; do
+            if ! grep -qxF "$asset" <<< "$state"; then
+              echo "::error::Release $tag is published without $asset; attach it manually"
+              exit 1
+            fi
+          done

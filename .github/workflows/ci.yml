@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -27,5 +26,12 @@ jobs:
 
       - name: Inspect architectures and signature
         run: |
-          lipo -archs "dist/Amphetamine Extra Strength.app/Contents/MacOS/AmphetamineExtraStrength"
-          codesign --verify --deep --strict --verbose=2 "dist/Amphetamine Extra Strength.app"
+          app="dist/Amphetamine Extra Strength.app"
+          lipo -archs "$app/Contents/MacOS/AmphetamineExtraStrength"
+          codesign --verify --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -q 'flags=.*runtime'
+          codesign --display --entitlements - "$app" 2>&1 \
+            | grep -q 'com.apple.security.automation.apple-events'
+
+      - name: Package release archive
+        run: ./scripts/package-release.sh

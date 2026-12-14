@@ -24,7 +24,7 @@ stop, or otherwise control Amphetamine sessions.
 ## Download
 
 Download the ready-built universal app and its SHA-256 checksum from the
-[latest release](https://github.com/eflyn/amphetamine-extra-strength/releases/latest).
+[latest release](../../releases/latest).
 
 1. Unzip `Amphetamine-Extra-Strength-<version>-macOS.zip`.
 2. Move **Amphetamine Extra Strength.app** to `/Applications`.
@@ -37,13 +37,14 @@ Requirements:
 - An Apple Silicon or Intel MacBook with a built-in display
 - [Amphetamine](https://apps.apple.com/app/amphetamine/id937984704)
 
-The downloadable build is ad-hoc signed and is not notarized. On first launch,
-macOS may require you to try opening the app and then choose **Open Anyway** in
-**System Settings → Privacy & Security**. Review
-[Apple's safety guidance](https://support.apple.com/102445) before overriding
-Gatekeeper for any unnotarized software. The release checksum lets you verify
-that your download matches the artifact produced by this repository's release
-workflow:
+Releases published by the current release workflow are signed with a
+Developer ID certificate, use the hardened runtime, and are notarized by Apple,
+so Gatekeeper opens them without warnings. Version 1.1.0 and earlier were
+ad-hoc signed and not notarized: macOS may require you to try opening them and
+then choose **Open Anyway** in **System Settings → Privacy & Security**. Review
+[Apple's safety guidance](https://support.apple.com/102445) before doing so.
+The release checksum lets you verify that your download matches the artifact
+produced by this repository's release workflow:
 
 ```sh
 VERSION=1.1.0
@@ -62,12 +63,19 @@ running.
 Launch at login uses macOS `SMAppService`. macOS may require approval in
 **System Settings → General → Login Items**.
 
+To keep the menu bar uncluttered, turn off **Show the icon in the menu bar** in
+Settings. The utility keeps working in the background; open it again from
+Finder, Launchpad, or Spotlight to bring back the Settings window, which also
+offers **Quit**.
+
 ## What it controls
 
 - Only the built-in display selected with `CGDisplayIsBuiltin`
 - Only a backlight CoreBrightness identifies as belonging to the built-in
   keyboard
 - Only while the lid and configured Amphetamine conditions are satisfied
+- The built-in speakers, only when muting during Focus is turned on (see
+  below)
 
 It never sends brightness commands to external displays or external keyboard
 lighting. A nonzero manual adjustment relinquishes ownership for that device
@@ -79,6 +87,34 @@ backlight brightness. This utility dynamically loads DisplayServices and
 CoreBrightness at runtime and reports an actionable unavailable state if either
 interface changes in a future macOS release.
 
+## Muting the speakers during Focus
+
+Optionally, the utility can also mute the built-in speakers while the lid is
+closed. Turn on **Mute the speakers when the lid is closed while a Focus is on**
+in Settings. The speakers are muted when the same lid and Amphetamine
+conditions that trigger dimming hold *and* any Focus (including Do Not
+Disturb) is on. They are unmuted at their original volume when the lid opens or
+the Focus ends.
+
+- Only the built-in speakers are muted. Headphones, AirPods, and external
+  displays are never changed, even when one of them is the current output.
+  Intel MacBooks route the speakers and the headphone jack through one shared
+  audio device, so speaker muting is unavailable on them.
+- Speakers that are already muted or at zero volume are left alone and never
+  claimed.
+- Unmuting the speakers while the utility holds them muted (for example with
+  the volume keys) counts as a manual adjustment, and the utility leaves them
+  alone until the conditions reset.
+- Like brightness, the speaker state is saved before muting, so an interrupted
+  cycle is restored on the next launch.
+
+macOS reports Focus status only through `INFocusStatusCenter`. It answers only
+apps signed with the Communication Notifications entitlement, and only after
+the user grants **Focus** access in **System Settings → Privacy & Security**.
+**Share Focus Status** must also be on in **System Settings → Focus → Focus
+Status**. Ad-hoc builds from source lack the entitlement and show Focus as
+*Unavailable in this build*. They never mute the speakers.
+
 ## Build from source
 
 Install Xcode or the Apple Command Line Tools, then run:
@@ -88,12 +124,16 @@ Install Xcode or the Apple Command Line Tools, then run:
 open "dist/Amphetamine Extra Strength.app"
 ```
 
-The build script produces a universal, ad-hoc-signed app in `dist/`. To create
-the same ZIP and checksum used for GitHub releases:
+The build script produces a universal, ad-hoc-signed app with the hardened
+runtime in `dist/`. Ad-hoc builds cannot read Focus status (see above). To
+package it as a ZIP and checksum in the same layout as GitHub releases:
 
 ```sh
 ./scripts/package-release.sh
 ```
+
+To build a Developer ID-signed and notarized app locally, see
+[CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
 The project is a Swift package and can also be opened directly in Xcode.
 
@@ -109,7 +149,7 @@ Watch detailed production diagnostics:
 
 ```sh
 log stream --level debug \
-  --predicate 'subsystem == "com.eflyn.AmphetamineExtraStrength"'
+  --predicate 'subsystem == "io.github.ihciah.AmphetamineExtraStrength"'
 ```
 
 The logs cover lifecycle, monitoring decisions, lid reads, Amphetamine session

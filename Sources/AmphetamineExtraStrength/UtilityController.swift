@@ -15,15 +15,14 @@ final class UtilityController: ObservableObject {
 
     private let amphetamineService: AmphetamineServicing
     private let lidService: LidStateReading
-    private let brightnessController: BrightnessControlling
-    private let brightnessGuard: BrightnessGuard
-    private let keyboardBacklightController: BrightnessControlling
-    private let keyboardBacklightGuard: BrightnessGuard
+    private let brightnessController: LevelControlling
+    private let brightnessGuard: LevelGuard
+    private let keyboardBacklightController: LevelControlling
+    private let keyboardBacklightGuard: LevelGuard
+    private let speakerGuard: LevelGuard
+    private let focusService: FocusStatusReading
     private let loginItemService: LoginItemService
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "monitor"
-    )
+    private let logger = Logger(category: "monitor")
 
     private var timer: Timer?
     private var notificationTokens: [NSObjectProtocol] = []
@@ -42,13 +41,19 @@ final class UtilityController: ObservableObject {
         settings: SettingsStore? = nil,
         amphetamineService: AmphetamineServicing = SystemAmphetamineService(),
         lidService: LidStateReading = SystemLidStateService(),
-        brightnessController: BrightnessControlling = SystemBrightnessService(),
-        recoveryStore: BrightnessRecoveryStoring = UserDefaultsBrightnessRecoveryStore(),
-        keyboardBacklightController: BrightnessControlling = SystemKeyboardBacklightService(),
-        keyboardBacklightRecoveryStore: BrightnessRecoveryStoring =
-            UserDefaultsBrightnessRecoveryStore(
+        brightnessController: LevelControlling = SystemBrightnessService(),
+        recoveryStore: LevelRecoveryStoring = UserDefaultsLevelRecoveryStore(
+            keyPrefix: "brightnessRecovery"
+        ),
+        keyboardBacklightController: LevelControlling = SystemKeyboardBacklightService(),
+        keyboardBacklightRecoveryStore: LevelRecoveryStoring =
+            UserDefaultsLevelRecoveryStore(
                 keyPrefix: "keyboardBacklightRecovery"
             ),
+        speakerController: LevelControlling = SystemSpeakerService(),
+        speakerRecoveryStore: LevelRecoveryStoring =
+            UserDefaultsLevelRecoveryStore(keyPrefix: "speakerRecovery"),
+        focusService: FocusStatusReading = SystemFocusStatusService(),
         loginItemService: LoginItemService? = nil
     ) {
         let resolvedLoginItemService = loginItemService ?? LoginItemService()
@@ -56,16 +61,25 @@ final class UtilityController: ObservableObject {
         self.amphetamineService = amphetamineService
         self.lidService = lidService
         self.brightnessController = brightnessController
-        self.brightnessGuard = BrightnessGuard(
+        self.brightnessGuard = LevelGuard(
             controller: brightnessController,
-            recoveryStore: recoveryStore
+            recoveryStore: recoveryStore,
+            resourceName: "built-in display"
         )
         self.keyboardBacklightController = keyboardBacklightController
-        self.keyboardBacklightGuard = BrightnessGuard(
+        self.keyboardBacklightGuard = LevelGuard(
             controller: keyboardBacklightController,
             recoveryStore: keyboardBacklightRecoveryStore,
             resourceName: "built-in keyboard backlight"
         )
+        self.speakerGuard = LevelGuard(
+            controller: speakerController,
+            recoveryStore: speakerRecoveryStore,
+            resourceName: "built-in speakers",
+            // Muting reads as exactly 0, so any audible volume is a manual change.
+            zeroThreshold: 0
+        )
+        self.focusService = focusService
         self.loginItemService = resolvedLoginItemService
         self.loginItemState = resolvedLoginItemService.state
     }
@@ -76,7 +90,7 @@ final class UtilityController: ObservableObject {
         }
 
         logger.info(
-            "Starting monitor with auto-launch \(self.settings.automaticallyLaunchAmphetamine, privacy: .public), relaunch \(self.settings.relaunchAmphetamine, privacy: .public), auto-dim \(self.settings.dimWhenLidClosed, privacy: .public), require active session \(self.settings.requireActiveSession, privacy: .public)"
+            "Starting monitor with auto-launch \(self.settings.automaticallyLaunchAmphetamine, privacy: .public), relaunch \(self.settings.relaunchAmphetamine, privacy: .public), auto-dim \(self.settings.dimWhenLidClosed, privacy: .public), mute speakers during Focus \(self.settings.muteSpeakersDuringFocus, privacy: .public), require active session \(self.settings.requireActiveSession, privacy: .public)"
         )
 
         installNotifications()
@@ -95,9 +109,8 @@ final class UtilityController: ObservableObject {
             }
         }
 
-        // Recover any persisted ownership record before considering a new dim.
-        brightnessGuard.reconcile(shouldDim: false)
-        keyboardBacklightGuard.reconcile(shouldDim: false)
+        // Recover any persisted ownership record before considering a new cycle.
+        levelGuards.forEach { $0.reconcile(shouldZero: false) }
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.refresh(reason: .timer)
@@ -183,19 +196,25 @@ final class UtilityController: ObservableObject {
                 isRunning && consecutiveRunningSamples >= 2
         }
 
-        let shouldDim =
+        let focusState = focusService.currentState()
+        let closedLidConditionsMet =
             !pendingTermination
-            && settings.dimWhenLidClosed
             && lidState == .closed
             && amphetamineMeetsRequirement
+        let shouldDim = closedLidConditionsMet && settings.dimWhenLidClosed
+        let shouldMuteSpeakers =
+            closedLidConditionsMet
+            && settings.muteSpeakersDuringFocus
+            && focusState == .on
 
-        brightnessGuard.reconcile(shouldDim: shouldDim)
-        keyboardBacklightGuard.reconcile(shouldDim: shouldDim)
+        brightnessGuard.reconcile(shouldZero: shouldDim)
+        keyboardBacklightGuard.reconcile(shouldZero: shouldDim)
+        speakerGuard.reconcile(shouldZero: shouldMuteSpeakers)
 
         var currentBrightness: Float?
         var brightnessReadError: String?
         do {
-            currentBrightness = try brightnessController.currentBrightness()
+            currentBrightness = try brightnessController.currentLevel()
         } catch {
             brightnessReadError = error.localizedDescription
         }
@@ -204,7 +223,7 @@ final class UtilityController: ObservableObject {
         var keyboardBacklightReadError: String?
         do {
             currentKeyboardBacklightBrightness =
-                try keyboardBacklightController.currentBrightness()
+                try keyboardBacklightController.currentLevel()
         } catch {
             keyboardBacklightReadError = error.localizedDescription
         }
@@ -222,20 +241,18 @@ final class UtilityController: ObservableObject {
         snapshot.keyboardBacklightOwnership = keyboardBacklightGuard.state
         snapshot.keyboardBacklightError =
             keyboardBacklightGuard.lastError ?? keyboardBacklightReadError
+        snapshot.focus = focusState
+        snapshot.speakerOwnership = speakerGuard.state
+        snapshot.speakerError = speakerGuard.lastError
         snapshot.isMonitoring = true
         loginItemState = loginItemService.state
 
         logger.debug(
-            "Refresh \(reason.rawValue, privacy: .public): installed \(installedURL != nil, privacy: .public), running \(isRunning, privacy: .public), running samples \(self.consecutiveRunningSamples, privacy: .public), session \(sessionState.label, privacy: .public), active samples \(self.consecutiveActiveSessionSamples, privacy: .public), lid \(lidState.label, privacy: .public), should dim \(shouldDim, privacy: .public), owns display brightness \(self.brightnessGuard.state.isOwned, privacy: .public), owns keyboard backlight \(self.keyboardBacklightGuard.state.isOwned, privacy: .public)"
+            "Refresh \(reason.rawValue, privacy: .public): installed \(installedURL != nil, privacy: .public), running \(isRunning, privacy: .public), running samples \(self.consecutiveRunningSamples, privacy: .public), session \(sessionState.label, privacy: .public), active samples \(self.consecutiveActiveSessionSamples, privacy: .public), lid \(lidState.label, privacy: .public), Focus \(focusState.label, privacy: .public), should dim \(shouldDim, privacy: .public), should mute speakers \(shouldMuteSpeakers, privacy: .public), owns display brightness \(self.brightnessGuard.state.isOwned, privacy: .public), owns keyboard backlight \(self.keyboardBacklightGuard.state.isOwned, privacy: .public), owns speakers \(self.speakerGuard.state.isOwned, privacy: .public)"
         )
 
-        if pendingTermination,
-            !brightnessGuard.state.isOwned,
-            !keyboardBacklightGuard.state.isOwned
-        {
-            logger.info(
-                "Pending display and keyboard backlight restoration completed; terminating normally"
-            )
+        if pendingTermination, !ownsAnyLevel {
+            logger.info("Pending output restoration completed; terminating normally")
             pendingTermination = false
             stop()
             NSApp.terminate(nil)
@@ -250,15 +267,36 @@ final class UtilityController: ObservableObject {
         performAmphetamineLaunch(isManual: true)
     }
 
-    func restoreBrightnessNow() {
-        brightnessGuard.restoreNow()
-        keyboardBacklightGuard.restoreNow()
+    func restoreOutputsNow() {
+        levelGuards.forEach { $0.restoreNow() }
         refresh(reason: .manual)
     }
 
     func requestSessionAccess() {
         settings.sessionAccessRequested = true
         refresh(reason: .manual)
+    }
+
+    func setMuteSpeakersDuringFocus(_ enabled: Bool) {
+        settings.muteSpeakersDuringFocus = enabled
+        if enabled, focusService.currentState() == .unavailable(.permissionRequired) {
+            requestFocusAccess()
+        }
+    }
+
+    func requestFocusAccess() {
+        focusService.requestAccess { [weak self] in
+            self?.refresh(reason: .manual)
+        }
+    }
+
+    func openFocusPrivacySettings() {
+        guard let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Focus"
+        ) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     func openAutomationPrivacySettings() {
@@ -295,29 +333,40 @@ final class UtilityController: ObservableObject {
     }
 
     func requestQuit() {
-        guard !pendingTermination else {
+        if pendingTermination {
+            // A restore can stay pending for a long time (for example while an
+            // Intel Mac's speakers are routed to headphones). A second Quit
+            // stops waiting; the persisted recovery records are retried on the
+            // next launch.
+            logger.warning(
+                "Quit requested again while output restoration is pending; quitting and leaving recovery records for the next launch"
+            )
+            stop()
+            NSApp.terminate(nil)
             return
         }
 
-        if settings.restoreBrightnessOnExit,
-            brightnessGuard.state.isOwned || keyboardBacklightGuard.state.isOwned
-        {
-            brightnessGuard.restoreNow()
-            keyboardBacklightGuard.restoreNow()
-            if brightnessGuard.state.isOwned || keyboardBacklightGuard.state.isOwned {
+        if settings.restoreBrightnessOnExit, ownsAnyLevel {
+            levelGuards.forEach { $0.restoreNow() }
+            if ownsAnyLevel {
                 pendingTermination = true
                 snapshot.brightnessOwnership = brightnessGuard.state
                 snapshot.keyboardBacklightOwnership = keyboardBacklightGuard.state
+                snapshot.speakerOwnership = speakerGuard.state
                 snapshot.brightnessError =
                     brightnessGuard.state.isOwned
-                    ? "Waiting for the built-in display to restore brightness before quitting"
+                    ? "Waiting for the built-in display to restore brightness before quitting; Quit again to skip"
                     : nil
                 snapshot.keyboardBacklightError =
                     keyboardBacklightGuard.state.isOwned
-                    ? "Waiting for the keyboard backlight to restore before quitting"
+                    ? "Waiting for the keyboard backlight to restore before quitting; Quit again to skip"
+                    : nil
+                snapshot.speakerError =
+                    speakerGuard.state.isOwned
+                    ? "Waiting for the built-in speakers to restore before quitting; Quit again to skip"
                     : nil
                 logger.warning(
-                    "Normal quit deferred because display or keyboard backlight restoration is pending; monitoring will continue"
+                    "Normal quit deferred because output restoration is pending; monitoring will continue"
                 )
                 return
             }
@@ -329,14 +378,21 @@ final class UtilityController: ObservableObject {
 
     func prepareForSystemTermination() {
         if settings.restoreBrightnessOnExit {
-            brightnessGuard.restoreNow()
-            keyboardBacklightGuard.restoreNow()
+            levelGuards.forEach { $0.restoreNow() }
         }
         stop()
     }
 
     func completeOnboarding() {
         settings.completedOnboarding = true
+    }
+
+    private var levelGuards: [LevelGuard] {
+        [brightnessGuard, keyboardBacklightGuard, speakerGuard]
+    }
+
+    private var ownsAnyLevel: Bool {
+        levelGuards.contains { $0.state.isOwned }
     }
 
     private func maybeLaunchAmphetamine(installedURL: URL?, isRunning: Bool) {
