@@ -22,10 +22,7 @@ final class UtilityController: ObservableObject {
     private let speakerGuard: LevelGuard
     private let focusService: FocusStatusReading
     private let loginItemService: LoginItemService
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "monitor"
-    )
+    private let logger = Logger(category: "monitor")
 
     private var timer: Timer?
     private var notificationTokens: [NSObjectProtocol] = []

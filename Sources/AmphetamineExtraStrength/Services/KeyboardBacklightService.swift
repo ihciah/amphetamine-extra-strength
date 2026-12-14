@@ -20,10 +20,7 @@ enum KeyboardBacklightControlError: LocalizedError {
 }
 
 final class SystemKeyboardBacklightService: LevelControlling {
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "keyboard-backlight"
-    )
+    private let logger = Logger(category: "keyboard-backlight")
     private var handle: AESKeyboardBacklightHandle?
 
     init() {

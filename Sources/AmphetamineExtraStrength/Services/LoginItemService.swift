@@ -25,10 +25,7 @@ enum LoginItemState: Equatable {
 
 @MainActor
 final class LoginItemService {
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "login-item"
-    )
+    private let logger = Logger(category: "login-item")
 
     var state: LoginItemState {
         switch SMAppService.mainApp.status {

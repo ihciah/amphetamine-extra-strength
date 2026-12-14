@@ -19,6 +19,10 @@ All notable changes to Amphetamine Extra Strength are documented here.
   are notarized and stapled, so Gatekeeper opens them without warnings.
 - Releases are published by a one-click workflow that bumps the version,
   promotes this changelog, and tags the release.
+- The bundle identifier is now `io.github.ihciah.AmphetamineExtraStrength`.
+  Settings and permissions from earlier versions don't carry over: after
+  upgrading, choose your settings again, allow the permission prompts, and
+  turn **Launch utility at login** back on if you used it.
 
 ## [1.1.0] - 2026-08-01
 

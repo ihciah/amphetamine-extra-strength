@@ -13,10 +13,7 @@ final class SystemAmphetamineService: AmphetamineServicing {
     static let bundleIdentifier = "com.if.Amphetamine"
 
     private let workspace: NSWorkspace
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "amphetamine"
-    )
+    private let logger = Logger(category: "amphetamine")
     private lazy var sessionScript: NSAppleScript? = {
         let source = """
         with timeout of 2 seconds

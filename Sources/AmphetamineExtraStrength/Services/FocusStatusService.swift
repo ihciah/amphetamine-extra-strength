@@ -19,10 +19,7 @@ final class SystemFocusStatusService: FocusStatusReading {
 
     private let isEntitled: Bool
     private var lastState: FocusState?
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "focus"
-    )
+    private let logger = Logger(category: "focus")
 
     init() {
         isEntitled = Self.hasEntitlement(Self.requiredEntitlement)

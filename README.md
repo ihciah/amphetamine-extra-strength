@@ -149,7 +149,7 @@ Watch detailed production diagnostics:
 
 ```sh
 log stream --level debug \
-  --predicate 'subsystem == "com.eflyn.AmphetamineExtraStrength"'
+  --predicate 'subsystem == "io.github.ihciah.AmphetamineExtraStrength"'
 ```
 
 The logs cover lifecycle, monitoring decisions, lid reads, Amphetamine session

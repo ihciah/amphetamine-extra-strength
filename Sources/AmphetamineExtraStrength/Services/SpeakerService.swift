@@ -35,10 +35,7 @@ enum SpeakerControlError: LocalizedError {
 /// share one device (Intel), the route can switch between checking and
 /// writing, so those speakers are reported as unavailable instead.
 final class SystemSpeakerService: LevelControlling {
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "speakers"
-    )
+    private let logger = Logger(category: "speakers")
 
     func currentLevel() throws -> Float {
         let speakers = try BuiltInSpeakers.find()

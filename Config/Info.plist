@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>AmphetamineExtraStrength</string>
     <key>CFBundleIdentifier</key>
-    <string>com.eflyn.AmphetamineExtraStrength</string>
+    <string>io.github.ihciah.AmphetamineExtraStrength</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>

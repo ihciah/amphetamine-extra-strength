@@ -34,10 +34,7 @@ final class SystemBrightnessService: LevelControlling {
         Float
     ) -> Int32
 
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-        category: "brightness"
-    )
+    private let logger = Logger(category: "brightness")
 
     private var frameworkHandle: UnsafeMutableRawPointer?
     private var getBrightnessFunction: GetBrightnessFunction?

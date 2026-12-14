@@ -67,10 +67,7 @@ final class LevelGuard {
         // Levels at or below this count as zero. The default absorbs hardware
         // brightness jitter; outputs that report an exact zero can pass 0.
         zeroThreshold: Float = 0.015,
-        logger: Logger = Logger(
-            subsystem: Bundle.main.bundleIdentifier ?? "com.eflyn.AmphetamineExtraStrength",
-            category: "level-guard"
-        )
+        logger: Logger = Logger(category: "level-guard")
     ) {
         self.controller = controller
         self.recoveryStore = recoveryStore
