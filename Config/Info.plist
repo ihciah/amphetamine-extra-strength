@@ -2,35 +2,35 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
-    <key>CFBundleExecutable</key>
-    <string>AmphetamineExtraStrength</string>
-    <key>CFBundleIdentifier</key>
-    <string>io.github.ihciah.AmphetamineExtraStrength</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>Amphetamine Extra Strength</string>
-    <key>CFBundleDisplayName</key>
-    <string>Amphetamine Extra Strength</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
-    <key>CFBundleVersion</key>
-    <string>2</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>13.0</string>
-    <key>LSUIElement</key>
-    <true/>
-    <key>LSMultipleInstancesProhibited</key>
-    <true/>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Checks whether an Amphetamine session is active so the built-in display is dimmed only while Amphetamine is keeping this Mac awake.</string>
-    <key>NSFocusStatusUsageDescription</key>
-    <string>Checks whether a Focus such as Do Not Disturb is on so the built-in speakers can be muted while the MacBook lid is closed.</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Amphetamine Extra Strength</string>
+	<key>CFBundleExecutable</key>
+	<string>AmphetamineExtraStrength</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ihciah.AmphetamineExtraStrength</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Amphetamine Extra Strength</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Checks whether an Amphetamine session is active so the built-in display is dimmed only while Amphetamine is keeping this Mac awake.</string>
+	<key>NSFocusStatusUsageDescription</key>
+	<string>Checks whether a Focus such as Do Not Disturb is on so the built-in speakers can be muted while the MacBook lid is closed.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
 </dict>
 </plist>
