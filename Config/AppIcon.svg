@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Source of AppIcon.icns; scripts/build-app.sh renders it with sips. The artwork
+       fills the macOS icon squircle (824 pt at 100 pt insets) so the system does not
+       place it on a gray backplate. Soft shadows are stacked translucent shapes
+       because the system SVG renderer ignores filters. -->
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5f7fa"/><stop offset="1" stop-color="#a3abb6"/>
+    </linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#10153f"/><stop offset="0.5" stop-color="#2e2a72"/>
+      <stop offset="0.82" stop-color="#6a3b8e"/><stop offset="1" stop-color="#b9557e"/>
+    </linearGradient>
+    <linearGradient id="capsuleCap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe7a1"/><stop offset="0.4" stop-color="#ffc83d"/><stop offset="1" stop-color="#d98300"/>
+    </linearGradient>
+    <linearGradient id="capsuleBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="#eef1f6"/><stop offset="1" stop-color="#aeb6c4"/>
+    </linearGradient>
+    <radialGradient id="moonGlow">
+      <stop offset="0" stop-color="#fff4c9" stop-opacity="0.55"/><stop offset="1" stop-color="#fff4c9" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crescent">
+      <rect width="1024" height="1024" fill="#000"/>
+      <circle cx="330" cy="342" r="87" fill="#fff"/>
+      <circle cx="375" cy="306" r="80" fill="#000"/>
+    </mask>
+    <clipPath id="display"><rect x="146" y="146" width="732" height="732" rx="142"/></clipPath>
+  </defs>
+
+  <g fill="#000" fill-opacity="0.03">
+    <rect x="98" y="110" width="828" height="828" rx="187"/>
+    <rect x="96" y="108" width="832" height="832" rx="189"/>
+    <rect x="94" y="106" width="836" height="836" rx="191"/>
+    <rect x="92" y="104" width="840" height="840" rx="193"/>
+    <rect x="90" y="102" width="844" height="844" rx="195"/>
+    <rect x="88" y="100" width="848" height="848" rx="197"/>
+    <rect x="86" y="98" width="852" height="852" rx="199"/>
+    <rect x="84" y="96" width="856" height="856" rx="201"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#frame)"/>
+  <rect x="118" y="118" width="788" height="788" rx="168" fill="#0a0a10"/>
+  <rect x="146" y="146" width="732" height="732" rx="142" fill="url(#night)"/>
+  <g clip-path="url(#display)">
+    <circle cx="330" cy="342" r="200" fill="url(#moonGlow)"/>
+    <rect width="1024" height="1024" fill="#fff3c4" mask="url(#crescent)"/>
+    <g fill="#fff" fill-opacity="0.9">
+      <circle cx="538" cy="257" r="7"/><circle cx="644" cy="361" r="4.7"/><circle cx="743" cy="233" r="8.3"/>
+      <circle cx="483" cy="450" r="4.1"/><circle cx="802" cy="427" r="4.7"/><circle cx="255" cy="533" r="3.5"/>
+      <circle cx="590" cy="521" r="2.9"/>
+    </g>
+    <polygon points="146,146 684,146 146,628" fill="#fff" fill-opacity="0.06"/>
+    <g transform="translate(606 690) rotate(-38) scale(1.05)" fill="#0a0820" fill-opacity="0.06">
+    <rect x="-220" y="-98" width="440" height="196" rx="98"/>
+    <rect x="-222" y="-100" width="444" height="200" rx="100"/>
+    <rect x="-224" y="-102" width="448" height="204" rx="102"/>
+    <rect x="-226" y="-104" width="452" height="208" rx="104"/>
+    <rect x="-228" y="-106" width="456" height="212" rx="106"/>
+    <rect x="-230" y="-108" width="460" height="216" rx="108"/>
+    <rect x="-232" y="-110" width="464" height="220" rx="110"/>
+    <rect x="-234" y="-112" width="468" height="224" rx="112"/>
+    <rect x="-236" y="-114" width="472" height="228" rx="114"/>
+    </g>
+  </g>
+  <g transform="translate(606 664) rotate(-38) scale(1.05)">
+    <path d="M40 -92 H-128 A92 92 0 0 0 -128 92 H40 Z" fill="url(#capsuleBody)"/>
+    <path d="M-20 -98 H122 A98 98 0 0 1 122 98 H-20 Q-32 98 -32 86 V-86 Q-32 -98 -20 -98 Z" fill="url(#capsuleCap)"/>
+    <rect x="-186" y="-70" width="372" height="30" rx="15" fill="#fff" fill-opacity="0.55"/>
+    <path d="M-32 -60 V60" stroke="#7a4a00" stroke-opacity="0.18" stroke-width="3"/>
+  </g>
+</svg>
